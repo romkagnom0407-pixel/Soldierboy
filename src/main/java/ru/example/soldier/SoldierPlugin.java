@@ -2,11 +2,9 @@ package ru.example.soldier;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
-import org.bukkit.block.banner.Pattern;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.enchantments.Enchantment;
@@ -33,7 +31,6 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.ShieldMeta;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.metadata.MetadataValue;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -41,7 +38,6 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 
@@ -196,8 +192,8 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
                 ChatColor.DARK_GRAY + "Бесконечные патроны"
         ));
 
-        // В 1.12.2 для бесконечных стрел нужен хотя бы один
-        // обычный предмет-стрела в инвентаре.
+        // В Minecraft 1.12.2 нужна хотя бы одна стрела
+        // и зачарование «Бесконечность».
         meta.addEnchant(Enchantment.ARROW_INFINITE, 1, true);
         meta.spigot().setUnbreakable(true);
 
@@ -218,36 +214,14 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
                         + "Удар щитом наносит 15 урона"
         ));
         meta.spigot().setUnbreakable(true);
+
         shield.setItemMeta(meta);
-
-        ItemMeta updatedMeta = shield.getItemMeta();
-
-        if (updatedMeta instanceof ShieldMeta) {
-            ShieldMeta shieldMeta = (ShieldMeta) updatedMeta;
-
-            shieldMeta.setBaseColor(DyeColor.BLACK);
-            shieldMeta.setPatterns(new ArrayList<Pattern>());
-            shieldMeta.setDisplayName(
-                    ChatColor.GREEN + "Щит Солдатика"
-            );
-            shieldMeta.setLore(Arrays.asList(
-                    ITEM_LORE,
-                    ChatColor.DARK_GRAY
-                            + "Удар щитом наносит 15 урона"
-            ));
-            shieldMeta.spigot().setUnbreakable(true);
-
-            shield.setItemMeta(shieldMeta);
-        }
-
         return shield;
     }
 
     private void giveKit(Player player) {
         player.getInventory().addItem(createSoldierBow());
         player.getInventory().addItem(createSoldierShield());
-
-        // Одна стрела нужна для зачарования «Бесконечность».
         player.getInventory().addItem(
                 new ItemStack(Material.ARROW, 1)
         );
@@ -323,7 +297,6 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
         }
 
         if (customBow && isSoldier(player)) {
-            // Помечаем стрелу для нанесения особого урона.
             event.getProjectile().setMetadata(
                     ARROW_MARKER,
                     new FixedMetadataValue(this, true)
@@ -340,7 +313,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
         Projectile projectile = (Projectile) event.getDamager();
 
         if (hasPluginMetadata(projectile, ARROW_MARKER)) {
-            // Базовый урон. Броня цели может его уменьшить.
+            // Базовый урон; броня цели может его уменьшить.
             event.setDamage(20.0);
         }
     }
@@ -471,7 +444,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
 
         event.setDropItems(false);
 
-        // Используем стандартные дропы версии 1.12.2,
+        // Используем стандартные дропы 1.12.2,
         // как при добыче железной киркой.
         Collection<ItemStack> drops =
                 block.getDrops(new ItemStack(Material.IRON_PICKAXE));
@@ -489,7 +462,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
     private boolean isSupportedMiningBlock(Block block) {
         Material type = block.getType();
 
-        // Обычный камень, без андезита, диорита и гранита.
+        // Обычный камень, без гранита, диорита и андезита.
         if (type == Material.STONE) {
             return block.getData() == 0;
         }
