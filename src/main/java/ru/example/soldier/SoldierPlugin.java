@@ -6,8 +6,10 @@ import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
+import org.bukkit.block.banner.Pattern;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
@@ -39,6 +41,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 
@@ -74,7 +77,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
                         true
                 );
 
-                // Спешка XIV, пока щит в одной из рук.
+                // Спешка XIV, пока щит находится в одной из рук.
                 if (hasSoldierShieldEquipped(player)) {
                     player.addPotionEffect(
                             new PotionEffect(
@@ -88,9 +91,10 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
                     );
                 } else {
                     PotionEffect haste =
-                            player.getPotionEffect(PotionEffectType.FAST_DIGGING);
+                            player.getPotionEffect(
+                                    PotionEffectType.FAST_DIGGING
+                            );
 
-                    // Удаляем эффект, который выдаёт этот плагин.
                     if (haste != null && haste.getAmplifier() == 13) {
                         player.removePotionEffect(
                                 PotionEffectType.FAST_DIGGING
@@ -104,11 +108,14 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
     }
 
     private boolean isSoldier(Player player) {
-        String configuredName = getConfig().getString("soldier-name", "");
+        String configuredName =
+                getConfig().getString("soldier-name", "");
 
         return configuredName != null
                 && !configuredName.trim().isEmpty()
-                && player.getName().equalsIgnoreCase(configuredName.trim());
+                && player.getName().equalsIgnoreCase(
+                        configuredName.trim()
+                );
     }
 
     private void setSoldierHealth(Player player) {
@@ -188,6 +195,10 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
                 ITEM_LORE,
                 ChatColor.DARK_GRAY + "Бесконечные патроны"
         ));
+
+        // В 1.12.2 для бесконечных стрел нужен хотя бы один
+        // обычный предмет-стрела в инвентаре.
+        meta.addEnchant(Enchantment.ARROW_INFINITE, 1, true);
         meta.spigot().setUnbreakable(true);
 
         bow.setItemMeta(meta);
@@ -215,7 +226,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
             ShieldMeta shieldMeta = (ShieldMeta) updatedMeta;
 
             shieldMeta.setBaseColor(DyeColor.BLACK);
-            shieldMeta.setPatterns(Arrays.asList());
+            shieldMeta.setPatterns(new ArrayList<Pattern>());
             shieldMeta.setDisplayName(
                     ChatColor.GREEN + "Щит Солдатика"
             );
@@ -235,6 +246,12 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
     private void giveKit(Player player) {
         player.getInventory().addItem(createSoldierBow());
         player.getInventory().addItem(createSoldierShield());
+
+        // Одна стрела нужна для зачарования «Бесконечность».
+        player.getInventory().addItem(
+                new ItemStack(Material.ARROW, 1)
+        );
+
         player.sendMessage(
                 ChatColor.GREEN + "Ты получил предметы Солдатика."
         );
@@ -306,10 +323,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
         }
 
         if (customBow && isSoldier(player)) {
-            // Стрела не расходуется.
-            event.setConsumeItem(false);
-
-            // Помечаем стрелу, чтобы задать ей особый урон.
+            // Помечаем стрелу для нанесения особого урона.
             event.getProjectile().setMetadata(
                     ARROW_MARKER,
                     new FixedMetadataValue(this, true)
@@ -326,7 +340,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
         Projectile projectile = (Projectile) event.getDamager();
 
         if (hasPluginMetadata(projectile, ARROW_MARKER)) {
-            // Базовый урон пистолета. Броня цели может его уменьшить.
+            // Базовый урон. Броня цели может его уменьшить.
             event.setDamage(20.0);
         }
     }
@@ -431,7 +445,6 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
                     toTarget.clone().normalize()
             );
 
-            // Проверяем, что цель находится примерно перед игроком.
             if (dot >= 0.94 && distance < bestDistance) {
                 bestTarget = living;
                 bestDistance = distance;
@@ -445,7 +458,8 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
     public void onBlockBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
 
-        if (!isSoldier(player) || !hasSoldierShieldEquipped(player)) {
+        if (!isSoldier(player)
+                || !hasSoldierShieldEquipped(player)) {
             return;
         }
 
@@ -455,12 +469,10 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
             return;
         }
 
-        // Отключаем стандартные предметные дропы блока.
         event.setDropItems(false);
 
-        // Используем стандартную таблицу дропа, как если бы блок
-        // добыли железной киркой. Это не превращает щит в кирку
-        // для остальных блоков.
+        // Используем стандартные дропы версии 1.12.2,
+        // как при добыче железной киркой.
         Collection<ItemStack> drops =
                 block.getDrops(new ItemStack(Material.IRON_PICKAXE));
 
@@ -477,7 +489,7 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
     private boolean isSupportedMiningBlock(Block block) {
         Material type = block.getType();
 
-        // Обычный камень: только вариант с data 0.
+        // Обычный камень, без андезита, диорита и гранита.
         if (type == Material.STONE) {
             return block.getData() == 0;
         }
@@ -556,12 +568,8 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
 
         Player victim = (Player) event.getEntity();
 
-        if (!isSoldier(victim)) {
-            return;
-        }
-
-        // Стрелы не наносят Солдатику урон.
-        if (event.getDamager() instanceof Arrow) {
+        if (isSoldier(victim)
+                && event.getDamager() instanceof Arrow) {
             event.setCancelled(true);
         }
     }
@@ -569,7 +577,6 @@ public class SoldierPlugin extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onSoldierKnockback(PlayerVelocityEvent event) {
         if (isSoldier(event.getPlayer())) {
-            // Отменяем изменение скорости, используемое для отбрасывания.
             event.setCancelled(true);
         }
     }
