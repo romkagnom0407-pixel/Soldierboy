@@ -1,0 +1,9 @@
+name: SoldierPlugin
+main: ru.example.soldier.SoldierPlugin
+version: 1.0
+description: Плагин Солдатика для Minecraft 1.12.2
+
+commands:
+  soldierkit:
+    description: Выдать предметы Солдатика
+    usage: /soldierkit
